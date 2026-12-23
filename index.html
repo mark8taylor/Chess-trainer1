@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opening Trainer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#f3f1ec;--ink:#1d2421;--mute:#68716c;--light:#e8e2d2;--dark:#6f8a78;--sel:#e6c84f;--good:#2e7d4f;--bad:#b3402f;--card:#fff;--line:#d8d4c8;--wp:#fffdf6;--bp:#1b1f1d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a18;--ink:#e9ebe6;--mute:#98a39c;--light:#b9b39f;--dark:#51695a;--card:#1f2724;--line:#2f3a35;--good:#5cc28a;--bad:#e8806f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151a18;--ink:#e9ebe6;--mute:#98a39c;--light:#b9b39f;--dark:#51695a;--card:#1f2724;--line:#2f3a35;--good:#5cc28a;--bad:#e8806f;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,"Iowan Old Style",serif}
+main{max-width:460px;margin:0 auto;padding:16px 14px 28px}
+[hidden]{display:none!important}
+h1{font-size:1.35rem;margin:0 0 2px}
+h2{font-size:1.05rem;margin:22px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.sub{color:var(--mute);font-size:.92rem;margin:0 0 14px;line-height:1.4}
+.back{font:inherit;font-size:.95rem;background:none;border:0;color:var(--mute);padding:6px 0;margin-bottom:6px;cursor:pointer}
+.card{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px;cursor:pointer}
+.card b{display:block;font-weight:600}
+.card small{display:block;color:var(--mute);font-size:.85rem;margin-top:2px;line-height:1.35}
+.card .st{flex:none;font-size:.85rem;color:var(--mute);text-align:right}
+.card .st.ok{color:var(--good)}
+.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:12px}
+.bar i{display:block;height:100%;width:0;background:var(--good);transition:width .3s}
+#board,#bboard{container-type:inline-size;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;border:2px solid var(--ink);border-radius:4px;overflow:hidden;user-select:none;-webkit-user-select:none}
+.sq{position:relative;min-width:0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11cqw;line-height:1;cursor:pointer;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",serif}
+.sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+.sq.sel{background:var(--sel)!important}
+.sq.last::after{content:"";position:absolute;inset:0;background:rgba(230,200,79,.35)}
+.sq.hint{box-shadow:inset 0 0 0 .8cqw var(--sel)}
+.sq.bad{animation:shake .35s;box-shadow:inset 0 0 0 .8cqw var(--bad)}
+.sq.tgt::before{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(0,0,0,.28)}
+.p{position:relative;z-index:1}
+.p.w{color:var(--wp);text-shadow:0 0 1px #000,0 0 1px #000,0 1px 2px rgba(0,0,0,.6)}
+.p.b{color:var(--bp);text-shadow:0 0 1px rgba(255,255,255,.4)}
+@keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@media (prefers-reduced-motion:reduce){.sq.bad{animation:none}}
+.fb{min-height:4.6em;margin:12px 0 8px;padding:10px 12px;border-left:4px solid var(--line);background:var(--card);border-radius:0 8px 8px 0;font-size:.98rem;line-height:1.45}
+.fb.good{border-color:var(--good)}.fb.bad{border-color:var(--bad)}
+.fb b{display:block;margin-bottom:2px}
+.moves{color:var(--mute);font-size:.92rem;min-height:1.4em;margin-bottom:10px}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.row button{flex:1;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.row button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,.sq:focus-visible{outline:3px solid var(--sel);outline-offset:-2px}
+.score{color:var(--mute);font-size:.9rem;margin-top:6px;text-align:center}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px}.vrow b{display:block;font-weight:600}.vrow small{color:var(--mute);font-size:.85rem}.vbtns{display:flex;gap:6px;flex:none}.vbtns button{font:inherit;font-size:.9rem;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}.vbtns button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chk{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:.98rem;cursor:pointer}.chk input{width:20px;height:20px;margin:0;flex:none}label.f select{display:block;width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:4px}.warn{font-size:.9rem;line-height:1.4;margin:0 0 12px}.vrow p{margin:4px 0 0;white-space:pre-wrap;word-break:break-word;font-size:.95rem}.pub{font:inherit;font-size:.85rem;background:none;border:0;color:var(--good);padding:2px 14px 12px 0;cursor:pointer}.card.due{border-color:var(--good)}.vset{margin:0 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:10px 12px}.vset summary{cursor:pointer;font-size:.95rem}.vset .row{margin-top:10px}.vset select{width:100%;font:inherit;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:6px}.vset .sub{margin:4px 0 2px;font-size:.85rem}
+label.f{display:block;font-size:.9rem;color:var(--mute);margin-bottom:10px}label.f input,textarea{display:block;width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:4px}textarea{min-height:64px;resize:vertical}#blist{margin:12px 0}.mrow{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:.92rem}.mrow span{flex:none;min-width:7.5em}.mrow input{flex:1;min-width:0;font:inherit;font-size:.9rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}.del{font:inherit;font-size:.85rem;background:none;border:0;color:var(--bad);padding:2px 0 12px;cursor:pointer}.msg{min-height:1.3em;font-size:.92rem;margin:6px 0}.msg.err{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<section id="s-lib">
+<h1>Opening Trainer</h1>
+<p class="sub">Choose an opening to learn. You play White.</p>
+<p class="sub" id="sync" style="margin-top:-8px;font-size:.82rem">Saved on this device</p>
+<div class="row" id="authrow" hidden><button id="authbtn">Sign in with Google</button></div>
+<div id="due"></div>
+<button class="card" id="randline"><div><b>Random practice</b><small>Pick openings and get asked the next move at random points.</small></div><span class="st">›</span></button>
+<button class="card" id="addline"><div><b>Add your own line</b><small>Enter a variation by playing the moves or pasting them.</small></div><span class="st">＋</span></button>
+<details class="vset"><summary>Voice coach</summary>
+<div class="row"><button class="vbtn" id="v2"></button><button id="vtest">Hear sample</button></div>
+<select id="vsel" aria-label="Voice"></select>
+<p class="sub">Voices come from your device, so quality varies. Try a few and keep the most natural one.</p>
+</details>
+<div id="lib"></div>
+<button class="card" id="fbline"><div><b>Send feedback</b><small>Tell us what worked, what confused you, or which lines you want.</small></div><span class="st">›</span></button>
+<details class="vset"><summary>Backup and import</summary>
+<div class="row" style="margin-top:10px"><button id="bk-copy">Copy my data</button></div>
+<textarea id="bk-text" placeholder="Exported data appears here, or paste exported data to import it"></textarea>
+<div class="row" style="margin-top:8px"><button id="bk-import">Import pasted data</button><button id="bk-file">Import from file</button></div>
+<input type="file" id="bk-input" accept=".json,application/json" hidden>
+<div class="msg" id="bk-msg" aria-live="polite"></div>
+</details>
+</section>
+<section id="s-open" hidden>
+<button class="back" id="b-lib">‹ All openings</button>
+<h1 id="o-title"></h1>
+<p class="sub" id="o-blurb"></p>
+<div id="o-list"></div>
+</section>
+<section id="s-train" hidden>
+<button class="back" id="b-open"></button>
+<h1 id="t-title"></h1>
+<div class="bar"><i id="prog"></i></div>
+<div id="board" role="grid" aria-label="Chess board"></div>
+<div class="fb" id="fb" aria-live="polite"></div>
+<div class="moves" id="moves"></div>
+<div class="row" id="studyrow" hidden><button id="sprev">‹ Back</button><button class="vbtn" id="v3"></button><button id="snext" class="go">Next ›</button></div>
+<div class="row" id="trainrow"><button id="hint">Hint</button><button id="restart">Restart</button><button class="vbtn" id="v1"></button></div>
+<div class="row"><button id="next" class="go" hidden>Next variation</button></div>
+<div class="score" id="score"></div>
+</section>
+<section id="s-pick" hidden>
+<button class="back" id="b-pick">‹ All openings</button>
+<h1>Random practice</h1>
+<p class="sub">Choose the openings to be tested on. You will be shown a position from one of their lines and asked for the next move.</p>
+<div id="pk-list"></div>
+<p class="warn" id="pk-warn"></p>
+<label class="chk"><input type="checkbox" id="pk-skip"><span>Skip positions where my chosen openings suggest different moves</span></label>
+<label class="f">Level<select id="pk-lvl"><option value="5">Level 1: first 5 moves</option><option value="8">Level 2: up to move 8</option><option value="12">Level 3: up to move 12</option><option value="16">Level 4: up to move 16</option><option value="99">Level 5: full lines</option></select></label>
+<label class="f">Number of questions<select id="pk-n"><option>5</option><option selected>10</option><option>20</option></select></label>
+<div class="msg err" id="pk-msg" aria-live="polite"></div>
+<div class="row"><button id="pk-go" class="go" disabled>Start</button></div>
+</section>
+<section id="s-fb" hidden>
+<button class="back" id="b-fb">‹ All openings</button>
+<h1>Send feedback</h1>
+<p class="sub">Tell us what worked, what confused you, or which lines you would like added.</p>
+<textarea id="fb-text" maxlength="1000" placeholder="Your feedback"></textarea>
+<div class="msg" id="fb-msg" aria-live="polite"></div>
+<div class="row"><button id="fb-send" class="go">Send</button></div>
+<div id="fb-list"></div>
+</section>
+<section id="s-build" hidden>
+<button class="back" id="b-build">‹ All openings</button>
+<h1>Add your own line</h1>
+<p class="sub">Play the moves for both sides, starting with White. You will be tested on White’s moves.</p>
+<label class="f">Opening<input id="bo" list="bolist" placeholder="e.g. Italian Game" autocomplete="off"></label><datalist id="bolist"></datalist>
+<label class="f">Variation name<input id="bv" placeholder="e.g. Two Knights, main line" autocomplete="off"></label>
+<div id="bboard" role="grid" aria-label="Line builder board"></div>
+<p class="sub" id="btxt" style="margin:8px 0"></p>
+<div class="row"><button id="bundo">Undo</button><button id="bclear">Clear</button></div>
+<div id="blist"></div>
+<label class="f">Or paste moves<textarea id="bpaste" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bc4"></textarea></label>
+<div class="row"><button id="bload">Load pasted moves</button></div>
+<div class="msg" id="bmsg" aria-live="polite"></div>
+<div class="row"><button id="bsave" class="go">Save line</button></div>
+</section>
+</main>
+<script>
+// ======================= SETUP: fill these in (see SETUP.md) =======================
+// Paste the firebaseConfig object from your Firebase project here.
+var FIREBASE_CONFIG={
+  apiKey:"PASTE_API_KEY",
+  authDomain:"PASTE_PROJECT_ID.firebaseapp.com",
+  projectId:"PASTE_PROJECT_ID",
+  appId:"PASTE_APP_ID"
+};
+// Google account email(s) allowed to publish official lines and read feedback.
+// Must match the email in firestore.rules.
+var ADMIN_EMAILS=["PASTE_YOUR_EMAIL@gmail.com"];
+// ====================================================================================
+// Compact line format: "san|note;san;san|note;..." White moves (with notes) alternate with Black replies.
+var OPENINGS=[
+{id:"italian",name:"Italian Game",first:"1.e4",blurb:"Develop the bishop to c4 and aim at f7. Classical, active and good for learning principles.",vars:[
+{id:"it-gp",name:"Giuoco Piano, main line",line:"e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop a knight and attack the pawn on e5.;Nc6;Bc4|Aim the bishop at f7, Black’s weakest square.;Bc5;c3|Prepare d4 to build a strong pawn centre.;Nf6;d4|Strike at the centre and challenge the pawn on e5.;exd4;cxd4|Recapture so you keep a pawn in the centre.;Bb4+"},
+{id:"it-evans",name:"Evans Gambit",line:"e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop a knight and attack the pawn on e5.;Nc6;Bc4|Aim the bishop at f7, Black’s weakest square.;Bc5;b4|Offer a pawn to gain time and control of the centre.;Bxb4;c3|Attack the bishop and prepare d4.;Ba5;d4|Build a big centre while Black’s pieces are out of play.;exd4;O-O|Castle and keep developing while Black is behind."},
+{id:"it-pon",name:"Ponziani Opening",line:"e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop a knight and attack the pawn on e5.;Nc6;c3|Prepare d4 to build a full pawn centre.;Nf6;d4|Challenge the centre at once.;Nxe4;d5|Gain space and attack the knight on c6.;Ne7;Nxe5|Win the pawn back and keep the initiative."}]},
+{id:"ruy",name:"Ruy Lopez",first:"1.e4",blurb:"Pressure the knight that defends e5. A deep opening that rewards patient play.",vars:[
+{id:"ruy-closed",name:"Closed, main line",line:"e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop a knight and attack the pawn on e5.;Nc6;Bb5|Pressure the knight that defends e5.;a6;Ba4|Keep the bishop on the diagonal and avoid losing it to b5.;Nf6;O-O|Castle to safety and connect your rooks.;Be7;Re1|Protect the e4 pawn so Black’s knight cannot take it.;b5;Bb3|Keep the bishop pointing at f7.;d6;c3|Prepare d4 and give the bishop a retreat on c2.;O-O;h3|Stop Black’s bishop pinning your knight on g4."},
+{id:"ruy-exch",name:"Exchange Variation",line:"e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop a knight and attack the pawn on e5.;Nc6;Bb5|Pressure the knight that defends e5.;a6;Bxc6|Damage Black’s pawn structure by doubling the pawns.;dxc6;O-O|Castle to safety; your pawn majority is the long-term plan."}]},
+{id:"qg",name:"Queen’s Gambit",first:"1.d4",blurb:"Offer a pawn on c4 to fight for the centre. A cornerstone of 1.d4 play.",vars:[
+{id:"qgd",name:"Queen’s Gambit Declined",line:"d4|Claim the centre and open lines for your bishop and queen.;d5;c4|Challenge the pawn on d5 from the side.;e6;Nc3|Develop and add more pressure on d5.;Nf6;Bg5|Pin the knight to increase the pressure on d5.;Be7;e3|Solidify the centre and free your light-squared bishop.;O-O;Nf3|Develop your last knight and get ready to castle."},
+{id:"qga",name:"Queen’s Gambit Accepted",line:"d4|Claim the centre and open lines for your bishop and queen.;d5;c4|Challenge the pawn on d5 from the side.;dxc4;Nf3|Develop and stop Black holding the pawn with e5.;Nf6;e3|Open the bishop so it can take back on c4.;e6;Bxc4|Regain the pawn with a well-placed bishop.;c5;O-O|Castle to safety."}]},
+{id:"london",name:"London System",first:"1.d4",blurb:"A solid setup you can play against almost anything. Bishop out first, then build.",vars:[
+{id:"lon-main",name:"Classical set-up against d5",line:"d4|Claim the centre and open lines for your bishop and queen.;d5;Bf4|Bring the bishop outside the pawn chain before playing e3.;Nf6;e3|Support d4 and keep the structure solid.;e6;Nf3|Develop a knight and control e5.;Bd6;Bg3|Keep the bishop and offer a trade on d6.;O-O"}]}
+];
+OPENINGS.forEach(function(o){o.vars.forEach(function(v){v.moves=v.line.split(";").map(function(s){var p=s.split("|");return [p[0],p[1]||""]})})});
+var SYM={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k.indexOf("ot-")===0&&k!=="ot-voice")queueSave()}
+var P=load("ot-progress",{}),S=load("ot-cards",{}),VOICE=load("ot-voice",{on:true,name:""});
+var $=function(i){return document.getElementById(i)};
+var clean=function(s){return s.replace(/[+#]/g,"")};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function show(s){clearTimeout(retryTimer);["lib","open","train","build","pick","fb"].forEach(function(n){$("s-"+n).hidden=(n!==s)});window.scrollTo(0,0)}
+function count(o){return o.vars.filter(function(v){return P[v.id]}).length}
+function card(title,sub,st,ok,fn,cls){var b=el("button","card"+(cls?" "+cls:""));var d=el("div");d.appendChild(el("b","",title));if(sub)d.appendChild(el("small","",sub));b.appendChild(d);b.appendChild(el("span","st"+(ok?" ok":""),st));b.onclick=fn;return b}
+
+// ---------- Review cards: one per (position, book move), shared between variations ----------
+function fen4(g){return g.fen().split(" ").slice(0,4).join(" ")}
+function keyOf(g,san){return fen4(g)+"|"+clean(san)}
+var CUSTOM=load("ot-custom",[]);
+function applyCustom(){
+  CUSTOM.forEach(function(c){
+    var o=OPENINGS.filter(function(x){return x.name.toLowerCase()===c.o.toLowerCase()})[0];
+    if(!o){o={id:"c-"+c.o,name:c.o,first:"1."+c.moves[0][0],blurb:"Your own lines.",vars:[]};OPENINGS.push(o)}
+    if(!o.vars.some(function(v){return v.id===c.id}))o.vars.push({id:c.id,name:c.v,moves:c.moves,custom:true});
+  });
+}
+var CARDS={};
+function buildCards(){
+  CARDS={};
+  OPENINGS.forEach(function(o){o.vars.forEach(function(v){var g=new Chess();v.moves.forEach(function(mv,i){
+    if(i%2===0){var k=keyOf(g,mv[0]);if(!CARDS[k])CARDS[k]={fen:fen4(g),san:mv[0],note:mv[1],o:o.name,v:v.name,path:histStr(g)}}
+    g.move(mv[0]);
+  })})});
+}
+var OFFICIAL=load("ot-official",[]),DEL=load("ot-del",[]),merging=false;
+function dropDeleted(){
+  OPENINGS.forEach(function(o){o.vars=o.vars.filter(function(v){return !(v.custom&&DEL.indexOf(v.id)>-1)})});
+  for(var i=OPENINGS.length-1;i>=0;i--)if(!OPENINGS[i].vars.length)OPENINGS.splice(i,1);
+}
+function applyOfficial(){
+  OPENINGS.forEach(function(o){o.vars=o.vars.filter(function(v){return !v.official})});
+  for(var i=OPENINGS.length-1;i>=0;i--)if(!OPENINGS[i].vars.length)OPENINGS.splice(i,1);
+  OFFICIAL.forEach(function(c){
+    var o=OPENINGS.filter(function(x){return x.name.toLowerCase()===c.o.toLowerCase()})[0];
+    if(!o){o={id:"o-"+c.o,name:c.o,first:"1."+c.moves[0][0],blurb:"Official lines.",vars:[]};OPENINGS.push(o)}
+    o.vars.push({id:"of-"+c.id,name:c.v,moves:c.moves,official:true,docId:c.id});
+  });
+}
+applyOfficial();applyCustom();buildCards();
+
+// ---------- Spaced repetition (simple SM-2 style) ----------
+var DAY=864e5;
+function grade(key,ok){
+  var c=S[key]||{ease:2.5,interval:0,reps:0,lapses:0,due:0};
+  if(ok){
+    if(S[key]&&c.due>Date.now())return; // not due yet: extra practice, no change
+    c.reps++;c.interval=c.reps===1?1:c.reps===2?3:Math.round(c.interval*c.ease);c.due=Date.now()+c.interval*DAY;
+  }else{c.lapses++;c.reps=0;c.ease=Math.max(1.3,c.ease-0.2);c.interval=0;c.due=Date.now()+10*60*1000}
+  c.upd=Date.now();S[key]=c;store("ot-cards",S);
+}
+function dueKeys(){return Object.keys(S).filter(function(k){return CARDS[k]&&S[k].due<=Date.now()}).sort(function(a,b){return S[a].due-S[b].due})}
+function nextDueText(){
+  var m=Infinity;Object.keys(S).forEach(function(k){if(CARDS[k])m=Math.min(m,S[k].due-Date.now())});
+  if(m<=0)return "now";if(m<36e5)return "in "+Math.ceil(m/6e4)+" min";if(m<DAY)return "in "+Math.round(m/36e5)+" hours";return "in "+Math.round(m/DAY)+" days";
+}
+
+// ---------- Voice coach (uses the voices installed on the device) ----------
+var VOICES=[],HAS=("speechSynthesis" in window);
+function scoreV(v){var n=v.name,s=0;if(!/^en/i.test(v.lang))return -999;
+  if(/en[-_]GB/i.test(v.lang))s+=20;else if(/en[-_](US|AU|IE)/i.test(v.lang))s+=8;
+  if(/Natural|Neural|Online/i.test(n))s+=50;if(/Premium|Enhanced/i.test(n))s+=40;if(/Google/i.test(n))s+=10;
+  if(/Daniel|Serena|Kate|Samantha|Moira|Karen|Arthur|Libby|Sonia|Ryan/i.test(n))s+=5;
+  if(/Compact|eSpeak|Fred|Zarvox|Whisper|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Trinoids|Albert|Junior|Kathy|Organ|Ralph|Superstar|Bad News|Good News|Deranged|Hysterical/i.test(n))s-=60;
+  return s}
+function loadVoices(){
+  if(!HAS)return;
+  VOICES=speechSynthesis.getVoices().filter(function(v){return scoreV(v)>-100}).sort(function(a,b){return scoreV(b)-scoreV(a)});
+  var sl=$("vsel");sl.innerHTML="";var o=el("option","","Best available (automatic)");o.value="";sl.appendChild(o);
+  VOICES.forEach(function(v){var x=el("option","",v.name+" ("+v.lang+")");x.value=v.name;sl.appendChild(x)});
+  sl.value=VOICE.name;
+}
+function pickVoice(){return VOICES.filter(function(v){return v.name===VOICE.name})[0]||VOICES[0]}
+function speak(t){
+  if(!HAS||!VOICE.on||!t)return;
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(t),v=pickVoice();
+  if(v){u.voice=v;u.lang=v.lang}else u.lang="en-GB";
+  u.rate=0.95;u.pitch=1;speechSynthesis.speak(u);
+}
+function spk(san){
+  var chk=/[+#]/.test(san)?", check":"";
+  if(/^O-O-O/.test(san))return "castles queenside"+chk;
+  if(/^O-O/.test(san))return "castles kingside"+chk;
+  var N={K:"king",Q:"queen",R:"rook",B:"bishop",N:"knight"},s=clean(san),w=[];
+  if(N[s[0]]){w.push(N[s[0]]);s=s.slice(1)}
+  var x=s.indexOf("x")>-1,sq=s.slice(-2),dis=s.slice(0,-2).replace("x","");
+  if(dis)w.push(dis);if(x)w.push("takes");w.push(sq[0]+" "+sq[1]);
+  return w.join(" ")+chk;
+}
+function voiceUI(){document.querySelectorAll(".vbtn").forEach(function(b){b.textContent="Voice: "+(VOICE.on?"On":"Off")})}
+function toggleVoice(){VOICE.on=!VOICE.on;store("ot-voice",VOICE);voiceUI();if(VOICE.on)speak("Voice coach on.");else if(HAS)speechSynthesis.cancel()}
+if(HAS){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+else document.querySelectorAll(".vbtn,.vset").forEach(function(e){e.hidden=true});
+document.querySelectorAll(".vbtn").forEach(function(b){b.onclick=toggleVoice});
+$("vsel").onchange=function(){VOICE.name=this.value;store("ot-voice",VOICE);speak("Nice move. Knight f 3 develops a piece and attacks the pawn on e 5.")};
+$("vtest").onclick=function(){speak("Nice move. Knight f 3 develops a piece and attacks the pawn on e 5.")};
+voiceUI();
+
+// ---------- Screen 1: library ----------
+function showLib(){
+  var L=$("lib");L.innerHTML="";var seen=[];
+  var due=dueKeys().length,total=Object.keys(S).filter(function(k){return CARDS[k]}).length,B=$("due");B.innerHTML="";
+  if(due)B.appendChild(card("Review due: "+due+" position"+(due===1?"":"s"),"Recall the next move in lines you have learned.","Start",true,startReview,"due"));
+  else if(total)B.appendChild(el("p","sub","All caught up. Next review "+nextDueText()+". "+total+" positions in your review deck."));
+  else B.appendChild(el("p","sub","Finish a line to start building your review deck."));
+  OPENINGS.forEach(function(o){if(seen.indexOf(o.first)<0)seen.push(o.first)});
+  seen.forEach(function(f){L.appendChild(el("h2","","With "+f));OPENINGS.filter(function(o){return o.first===f}).forEach(function(o){
+    L.appendChild(card(o.name,o.blurb,count(o)+" of "+o.vars.length+" learned",count(o)===o.vars.length,function(){showOpening(o)}));
+  })});
+  show("lib");
+}
+// ---------- Screen 2: variations ----------
+var cur={o:null,i:0};
+function showOpening(o){
+  cur.o=o;$("o-title").textContent=o.name;$("o-blurb").textContent=o.blurb;
+  var L=$("o-list");L.innerHTML="";
+  o.vars.forEach(function(v,i){var p=P[v.id],r=el("div","vrow"),t=el("div");
+    t.appendChild(el("b","",v.name));t.appendChild(el("small","",p?(p.perfect?"Perfect":"Completed"):"Not started"));
+    var a=el("button",p?"":"go","Learn"),b=el("button",p?"go":"","Practise"),bt=el("div","vbtns");
+    a.onclick=function(){startStudy(i)};b.onclick=function(){startLine(i)};
+    bt.appendChild(a);bt.appendChild(b);r.appendChild(t);r.appendChild(bt);L.appendChild(r);
+    if(v.custom){var d=el("button","del","Delete this line");d.onclick=function(){if(d.dataset.sure)delLine(o,v);else{d.dataset.sure="1";d.textContent="Tap again to confirm delete"}};L.appendChild(d);
+      if(IS_OWNER){var u=el("button","pub","Publish as official");u.onclick=function(){publishLine(o,v,u)};L.appendChild(u)}}
+    if(v.official&&IS_OWNER){var rm=el("button","del","Remove official line");rm.onclick=function(){if(rm.dataset.sure)unpublish(v,rm);else{rm.dataset.sure="1";rm.textContent="Tap again to confirm removal"}};L.appendChild(rm)}});
+  L.appendChild(card("Random practice on "+o.name,"Get asked the next move at random points in these lines.","›",false,function(){openPick(o)}));
+  show("open");
+}
+// ---------- Screen 3: trainer (learn and review modes) ----------
+var mode="learn",game,line,idx,wrong,mistakes,done,busy,sel,hintSq,lastMv,stepGraded,queue,qi,rightFirst,answered,expCard;
+function expected(){return mode==="review"?[expCard.san,expCard.note]:line[idx]}
+function reset(){game=null;wrong=0;done=false;busy=false;sel=null;hintSq=null;lastMv=null;stepGraded=false;$("next").hidden=true;$("studyrow").hidden=true;$("trainrow").hidden=false}
+function startLine(i){
+  mode="learn";cur.i=i;var v=cur.o.vars[i];line=v.moves;
+  reset();game=new Chess();idx=0;mistakes=0;missedQs=[];
+  $("t-title").textContent=cur.o.name+": "+v.name;$("b-open").textContent="‹ "+cur.o.name;$("restart").hidden=false;
+  say("","Your move","Play the first move of this line.");
+  show("train");render();
+}
+var si=0;
+function startStudy(i){
+  mode="study";cur.i=i;var v=cur.o.vars[i];line=v.moves;
+  reset();idx=0;
+  $("t-title").textContent="Learn: "+cur.o.name+": "+v.name;$("b-open").textContent="‹ "+cur.o.name;
+  $("studyrow").hidden=false;$("trainrow").hidden=true;
+  show("train");studyStep(0);
+}
+function studyStep(n){
+  si=n;game=new Chess();lastMv=null;
+  for(var k=0;k<n;k++)lastMv=game.move(line[k][0]);
+  var head,text,spoken;
+  if(n===0){head="Learn the line";text="You will see each move and why it is played. Tap Next to start.";spoken=""}
+  else{
+    var m=line[n-1],white=(n-1)%2===0;
+    head=(white?"You play ":"Black replies ")+m[0];
+    text=m[1]||(white?"":"Expect this reply. Black’s moves are not tested, but you need to know them.");
+    spoken=white?spk(m[0])+". "+m[1]:"Black plays "+spk(m[0])+".";
+    if(n>=line.length)text+=" That is the whole line. Tap Test yourself to practise it.";
+  }
+  say("",head,text,spoken);
+  $("sprev").disabled=(n===0);
+  $("snext").textContent=(n>=line.length)?"Test yourself":"Next ›";
+  render();
+}
+function startReview(){
+  var keys=dueKeys().slice(0,20);if(!keys.length)return;
+  startQuiz(shuffle(keys).map(function(k){var c=CARDS[k];return {key:k,fen:c.fen,san:c.san,note:c.note,o:c.o,v:c.v,path:c.path}}),'Review');
+}
+var quizKind='Review',missedQs=[],retryTimer=null;
+function retrySoon(){
+  var list=missedQs.slice();missedQs=[];
+  clearTimeout(retryTimer);
+  retryTimer=setTimeout(function(){startQuiz(list,'Retry')},2500);
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function startQuiz(list,kind){
+  if(kind!=='Retry')missedQs=[];
+  mode='review';quizKind=kind;queue=list;qi=0;rightFirst=0;answered=0;
+  $('b-open').textContent='‹ All openings';$('restart').hidden=true;
+  show('train');loadCard();
+}
+function histStr(g){var h=g.history(),t='';for(var i=0;i<h.length;i++)t+=(i%2===0?(i/2+1)+'. ':'')+h[i]+' ';return t.trim()}
+function openPick(pre){
+  var L=$('pk-list');L.innerHTML='';$('pk-msg').textContent='';
+  OPENINGS.forEach(function(o,i){
+    var lb=el('label','chk'),cb=document.createElement('input');cb.type='checkbox';cb.value=i;cb.checked=(o===pre);cb.onchange=pickWarn;
+    lb.appendChild(cb);lb.appendChild(el('span','',o.name+' ('+o.vars.length+(o.vars.length===1?' line':' lines')+')'));L.appendChild(lb);
+  });
+  pickWarn();show('pick');
+}
+function lvlMax(){return +$('pk-lvl').value}
+function chosen(){var r=[];document.querySelectorAll('#pk-list input').forEach(function(c){if(c.checked)r.push(OPENINGS[+c.value])});return r}
+function pool(ops,max){
+  var U=[],seen={};
+  ops.forEach(function(o){o.vars.forEach(function(v){
+    var g=new Chess();
+    v.moves.forEach(function(mv,i){
+      if(i%2===0&&(i/2+1)<=(max||99)){var k=keyOf(g,mv[0]);if(!seen[k]){seen[k]=1;U.push({key:k,fen:fen4(g),san:mv[0],note:mv[1],o:o.name,v:v.name,path:histStr(g)})}}
+      g.move(mv[0]);
+    });
+  })});
+  return U;
+}
+function clashes(U){
+  var m={};U.forEach(function(q){(m[q.fen]=m[q.fen]||[]).push(q)});
+  return Object.keys(m).filter(function(f){return m[f].length>1}).map(function(f){return m[f]});
+}
+function pickWarn(){
+  var ops=chosen(),w=$('pk-warn');$('pk-go').disabled=!ops.length;w.textContent='';
+  if(!ops.length)return;
+  var U=pool(ops,lvlMax()),c=clashes(U);$('pk-go').disabled=!U.length;w.textContent=U.length+' position'+(U.length===1?'':'s')+' at this level.';
+  if(c.length){
+    c.sort(function(a,b){return a[0].path.length-b[0].path.length});
+    var ex=c[0][0].path?'after '+c[0][0].path:'the starting position';
+    w.textContent+=' Your chosen openings suggest different moves in some of the same positions (for example '+ex+'). Each question names the opening and line you should follow, or you can tick the box below to skip those positions.';
+  }
+}
+function startRandom(){
+  var U=pool(chosen(),lvlMax());if(!U.length)return;
+  if($('pk-skip').checked){var bad={};clashes(U).forEach(function(a){bad[a[0].fen]=1});U=U.filter(function(q){return !bad[q.fen]})}
+  if(!U.length){$('pk-msg').textContent='No positions are left with those settings. Untick the skip box or choose different openings.';return}
+  shuffle(U);startQuiz(U.slice(0,Math.min(+$('pk-n').value,U.length)),'Random practice');
+}
+function loadCard(){
+  reset();expCard=queue[qi];game=new Chess(expCard.fen+" 0 1");
+  $("t-title").textContent=quizKind+": "+expCard.o+", "+expCard.v;
+  say("","Your move","Find the book move for "+expCard.o+": "+expCard.v+".",quizKind+". "+expCard.o+", "+expCard.v+". Your move.");
+  render();
+}
+function say(cls,head,text,spoken){var f=$("fb");f.className="fb "+cls;f.innerHTML="<b></b><span></span>";f.firstChild.textContent=head;f.lastChild.textContent=text;if(spoken)speak(spoken)}
+function targets(){return sel?game.moves({square:sel,verbose:true}).map(function(m){return m.to}):[]}
+function render(badSq){
+  var b=$("board");b.innerHTML="";var t=targets();var bd=game.board();
+  for(var r=0;r<8;r++)for(var c=0;c<8;c++){
+    var name="abcdefgh"[c]+(8-r),p=bd[r][c];
+    var d=el("div","sq "+((r+c)%2?"d":"l")+(name===sel?" sel":"")+(lastMv&&(lastMv.from===name||lastMv.to===name)?" last":"")+(name===hintSq?" hint":"")+(name===badSq?" bad":"")+(t.indexOf(name)>-1?" tgt":""));
+    d.setAttribute("role","gridcell");d.tabIndex=0;
+    d.setAttribute("aria-label",name+(p?" "+(p.color==="w"?"white ":"black ")+p.type:""));
+    if(p)d.appendChild(el("span","p "+p.color,SYM[p.type]+"\uFE0E"));
+    (function(n){d.onclick=function(){tap(n)};d.onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();tap(n)}}})(name);
+    b.appendChild(d);
+  }
+  if(mode==="study"){
+    var hh=game.history(),tt="";for(var q=0;q<hh.length;q++)tt+=(q%2===0?(q/2+1)+". ":"")+hh[q]+" ";
+    $("moves").textContent=tt;$("prog").style.width=(si/line.length*100)+"%";$("score").textContent="";
+  }else if(mode==="review"){
+    $("moves").textContent="Position "+(qi+1)+" of "+queue.length+(expCard.path?". Moves so far: "+expCard.path:". Starting position");
+    $("prog").style.width=((qi+(done?1:0))/queue.length*100)+"%";
+    $("score").textContent="Right first time: "+rightFirst+" of "+answered;
+  }else{
+    var h=game.history(),txt="";
+    for(var i=0;i<h.length;i++)txt+=(i%2===0?(i/2+1)+". ":"")+h[i]+" ";
+    $("moves").textContent=txt;$("prog").style.width=(idx/line.length*100)+"%";
+    $("score").textContent="Mistakes in this run: "+mistakes;
+  }
+}
+function tap(sq){
+  if(busy||done||mode==="study")return;
+  var p=game.get(sq);
+  if(sel&&targets().indexOf(sq)>-1){attempt(sel,sq);return}
+  sel=(p&&p.color==="w"&&sel!==sq)?sq:null;
+  render();
+}
+function miss(key){
+  if(stepGraded)return;
+  grade(key,false);stepGraded=true;
+  var e=expected(),q=(mode==="review")?expCard:{key:key,fen:fen4(game),san:e[0],note:e[1],o:cur.o.name,v:cur.o.vars[cur.i].name,path:histStr(game)};
+  if(!missedQs.some(function(x){return x.key===key}))missedQs.push(q);
+}
+function attempt(from,to){
+  var m=game.moves({square:from,verbose:true}).filter(function(x){return x.to===to})[0];
+  var exp=expected(),key=keyOf(game,exp[0]);
+  if(clean(m.san)===clean(exp[0])){
+    var first=!stepGraded;if(first)grade(key,true);
+    var ok="Correct. "+spk(exp[0])+". "+exp[1];
+    game.move(m.san);lastMv=m;sel=null;hintSq=null;wrong=0;stepGraded=false;
+    say("good","Correct: "+exp[0],exp[1],ok);
+    if(mode==="review"){
+      answered++;if(first)rightFirst++;done=true;render();
+      $("next").textContent=(qi+1<queue.length)?"Next position":"Finish review";$("next").hidden=false;return;
+    }
+    idx++;render();
+    if(idx>=line.length){finish();return}
+    busy=true;
+    setTimeout(function(){
+      var r=game.move(line[idx][0]);lastMv=r;idx++;busy=false;
+      say("good","Correct: "+exp[0],exp[1]+" Black replied "+r.san+".");
+      render();
+      if(idx>=line.length)finish();
+    },700);
+  }else{
+    miss(key);wrong++;mistakes++;sel=null;
+    var msg="That move is legal, but it is not the book move here. Think about the idea of the opening and try again.";
+    if(wrong>=3)msg="The book move is "+exp[0]+". "+exp[1];
+    say("bad","Not the book move",msg,wrong>=3?"The book move is "+spk(exp[0])+". "+exp[1]:"Not the book move. Think about the idea of the opening and try again.");
+    render(to);setTimeout(function(){render()},450);
+  }
+}
+function finish(){
+  done=true;
+  var v=cur.o.vars[cur.i],old=P[v.id];
+  P[v.id]={perfect:(mistakes===0)||!!(old&&old.perfect)};store("ot-progress",P);
+  var n=missedQs.length;
+  var t=n===0?"No mistakes. Well played.":"You missed "+n+" position"+(n===1?"":"s")+". Retrying "+(n===1?"it":"them")+" now.";
+  say("good","Line complete",t,"Line complete. "+t);
+  $("prog").style.width="100%";
+  $("next").textContent="Next variation";$("next").hidden=n>0||!(cur.i+1<cur.o.vars.length);
+  if(n)retrySoon();
+}
+function finishReview(){
+  done=true;$("prog").style.width="100%";$("next").hidden=true;
+  var n=missedQs.length;
+  var t=rightFirst+" of "+answered+" right first time."+(n?" Retrying the "+n+" you missed now.":" Well done.");
+  say("good",quizKind+" complete",t,quizKind+" complete. "+t);
+  $("moves").textContent="";
+  if(n)retrySoon();
+}
+$("hint").onclick=function(){
+  if(done||busy)return;
+  var exp=expected(),key=keyOf(game,exp[0]);
+  var m=game.moves({verbose:true}).filter(function(x){return clean(x.san)===clean(exp[0])})[0];
+  miss(key);hintSq=m.from;sel=null;
+  say("","Hint","Move the highlighted piece. A hint counts as a miss for review scheduling.","Move the highlighted piece.");
+  render();
+};
+$("restart").onclick=function(){startLine(cur.i)};
+$("next").onclick=function(){
+  if(mode==="review"){qi++;if(qi>=queue.length)finishReview();else loadCard()}
+  else startLine(cur.i+1);
+};
+$("b-open").onclick=function(){if(mode==="review"){showLib()}else showOpening(cur.o)};
+function delLine(o,v){
+  CUSTOM=CUSTOM.filter(function(c){return c.id!==v.id});store("ot-custom",CUSTOM);DEL.push(v.id);store("ot-del",DEL);
+  o.vars=o.vars.filter(function(x){return x.id!==v.id});delete P[v.id];store("ot-progress",P);
+  if(!o.vars.length)OPENINGS.splice(OPENINGS.indexOf(o),1);
+  buildCards();
+  if(OPENINGS.indexOf(o)<0)showLib();else showOpening(o);
+}
+// ---------- Line builder ----------
+var bg,bnotes,bsel;
+function bmsg(t,err){var m=$("bmsg");m.textContent=t;m.className="msg"+(err?" err":"")}
+function openBuilder(){
+  bg=new Chess();bnotes=[];bsel=null;$("bo").value="";$("bv").value="";$("bpaste").value="";bmsg("");
+  $("bolist").innerHTML="";OPENINGS.forEach(function(o){var x=document.createElement("option");x.value=o.name;$("bolist").appendChild(x)});
+  show("build");drawB();
+}
+function drawB(){
+  var b=$("bboard");b.innerHTML="";var bd=bg.board();
+  var t=bsel?bg.moves({square:bsel,verbose:true}).map(function(m){return m.to}):[];
+  var last=bg.history({verbose:true}).slice(-1)[0];
+  for(var r=0;r<8;r++)for(var c=0;c<8;c++){
+    var name="abcdefgh"[c]+(8-r),p=bd[r][c];
+    var d=el("div","sq "+((r+c)%2?"d":"l")+(name===bsel?" sel":"")+(last&&(last.from===name||last.to===name)?" last":"")+(t.indexOf(name)>-1?" tgt":""));
+    d.setAttribute("role","gridcell");
+    if(p)d.appendChild(el("span","p "+p.color,SYM[p.type]+"\uFE0E"));
+    (function(n){d.onclick=function(){btap(n)}})(name);
+    b.appendChild(d);
+  }
+  var L=$("blist");L.innerHTML="";var h=bg.history();
+  for(var i=0;i<h.length;i+=2){
+    var row=el("div","mrow");row.appendChild(el("span","",(i/2+1)+". "+h[i]+(h[i+1]?" "+h[i+1]:"")));
+    var inp=document.createElement("input");inp.placeholder="Why this move? (optional)";inp.value=bnotes[i]||"";
+    (function(k,e){e.oninput=function(){bnotes[k]=e.value}})(i,inp);
+    row.appendChild(inp);L.appendChild(row);
+  }
+  $("btxt").textContent=bg.game_over()?"Game over":(bg.turn()==="w"?"White to move":"Black to move");
+}
+function btap(sq){
+  var p=bg.get(sq);
+  if(bsel&&bg.moves({square:bsel,verbose:true}).some(function(m){return m.to===sq})){bg.move({from:bsel,to:sq,promotion:"q"});bnotes.push("");bsel=null;bmsg("");drawB();return}
+  bsel=(p&&p.color===bg.turn()&&bsel!==sq)?sq:null;drawB();
+}
+$("bundo").onclick=function(){bg.undo();bnotes.pop();bsel=null;drawB()};
+$("bclear").onclick=function(){bg=new Chess();bnotes=[];bsel=null;bmsg("");drawB()};
+$("bload").onclick=function(){
+  var t=$("bpaste").value.replace(/\{[^}]*\}/g," ").replace(/\([^)]*\)/g," ").replace(/\$\d+/g," ").replace(/\d+\.(\.\.)?/g," ").replace(/1-0|0-1|1\/2-1\/2|\*/g," ");
+  var toks=t.split(/\s+/).filter(Boolean),g=new Chess(),bad=null;
+  if(!toks.length){bmsg("Paste some moves first.",true);return}
+  for(var i=0;i<toks.length;i++){if(!g.move(toks[i],{sloppy:true})){bad=toks[i];break}}
+  if(bad){bmsg("Could not read “"+bad+"”. Check that every move is legal from the starting position.",true);return}
+  bg=g;bnotes=[];bsel=null;bmsg("Loaded "+toks.length+" moves. Add notes below if you like.");drawB();
+};
+$("bsave").onclick=function(){
+  var o=$("bo").value.trim(),v=$("bv").value.trim(),h=bg.history();
+  if(!o||!v){bmsg("Enter an opening name and a variation name.",true);return}
+  if(!h.length){bmsg("Play or paste at least one move.",true);return}
+  var moves=h.map(function(m,i){return [m,i%2===0?(bnotes[i]||"").trim():""]});
+  CUSTOM.push({id:"cv-"+Date.now(),o:o,v:v,moves:moves});store("ot-custom",CUSTOM);
+  applyCustom();buildCards();
+  showOpening(OPENINGS.filter(function(x){return x.name.toLowerCase()===o.toLowerCase()})[0]);
+};
+$("addline").onclick=openBuilder;$("b-build").onclick=showLib;
+$("sprev").onclick=function(){if(si>0)studyStep(si-1)};
+$("snext").onclick=function(){if(si>=line.length)startLine(cur.i);else studyStep(si+1)};
+$("randline").onclick=function(){openPick()};$("b-pick").onclick=showLib;$("pk-go").onclick=startRandom;$("pk-lvl").onchange=pickWarn;
+var DBX=null,MYID=null,IS_OWNER=false;
+function refreshUI(){if(!$("s-lib").hidden)showLib();else if(!$("s-open").hidden&&cur.o&&OPENINGS.indexOf(cur.o)>-1)showOpening(cur.o)}
+async function loadOfficial(){
+  try{
+    var q=await DBX.collection("official").get(),list=[];
+    q.docs.forEach(function(d){var x=d.data()||{};
+      if(typeof x.o==="string"&&typeof x.v==="string"&&Array.isArray(x.moves)&&x.moves.length)
+        list.push({id:d.id,o:x.o,v:x.v,moves:x.moves.map(function(m){return [String(m.s),String(m.n||"")]})});
+    });
+    if(q.metadata&&q.metadata.fromCache&&!list.length)return;
+    OFFICIAL=list;
+    try{localStorage.setItem("ot-official",JSON.stringify(list))}catch(e){}
+    applyOfficial();applyCustom();buildCards();
+  }catch(e){}
+}
+function publishLine(o,v,btn){
+  btn.disabled=true;btn.textContent="Publishing";
+  DBX.doc("official/"+v.id).set({o:o.name,v:v.name,moves:v.moves.map(function(m){return {s:m[0],n:m[1]||""}}),ts:Date.now()}).then(function(){
+    CUSTOM=CUSTOM.filter(function(c){return c.id!==v.id});store("ot-custom",CUSTOM);DEL.push(v.id);store("ot-del",DEL);
+    o.vars=o.vars.filter(function(x){return x.id!==v.id});
+    return loadOfficial();
+  }).then(function(){
+    var op=OPENINGS.filter(function(x){return x.name.toLowerCase()===o.name.toLowerCase()})[0];
+    if(op)showOpening(op);else showLib();
+  }).catch(function(){btn.disabled=false;btn.textContent="Could not publish. Tap to retry"});
+}
+function unpublish(v,btn){
+  btn.disabled=true;
+  DBX.doc("official/"+v.docId).delete().then(function(){return loadOfficial()}).then(function(){showLib()}).catch(function(){btn.disabled=false;btn.textContent="Could not remove"});
+}
+// ---------- Feedback ----------
+function fbmsg(t,err){var m=$("fb-msg");m.textContent=t;m.className="msg"+(err?" err":"")}
+function openFb(){fbmsg("");show("fb");loadInbox()}
+function sendFb(){
+  var t=$("fb-text").value.trim(),btn=$("fb-send");
+  if(!t){fbmsg("Write something first.",1);return}
+  if(!DBX||!MYID){fbmsg("Please sign in with Google (button on the home screen) to send feedback.",1);return}
+  var ref=DBX.doc("feedback/"+MYID);btn.disabled=true;
+  ref.get().then(function(sn){
+    var items=((sn.exists&&sn.data().items)||[]).slice(-49);items.push({t:Date.now(),text:t});
+    return ref.set({items:items});
+  }).then(function(){$("fb-text").value="";fbmsg("Thank you, your feedback was sent.");loadInbox()})
+  .catch(function(){fbmsg("Could not send just now. Please try again later.",1)})
+  .then(function(){btn.disabled=false});
+}
+function loadInbox(){
+  var L=$("fb-list");L.innerHTML="";if(!IS_OWNER||!DBX)return;
+  DBX.collection("feedback").get().then(function(q){
+    var all=[];q.docs.forEach(function(d){((d.data()||{}).items||[]).forEach(function(x){all.push(x)})});
+    all.sort(function(a,b){return b.t-a.t});
+    L.appendChild(el("h2","","Feedback received ("+all.length+")"));
+    if(!all.length)L.appendChild(el("p","sub","Nothing yet."));
+    all.forEach(function(x){var c=el("div","vrow"),d=el("div");d.appendChild(el("small","",new Date(x.t).toLocaleString()));d.appendChild(el("p","",String(x.text).slice(0,1000)));c.appendChild(d);L.appendChild(c)});
+  }).catch(function(){L.appendChild(el("p","sub","Could not load feedback."))});
+}
+$("fbline").onclick=openFb;$("b-fb").onclick=showLib;$("fb-send").onclick=sendFb;
+$("b-lib").onclick=showLib;
+// ---------- Account saving: progress, review cards and custom lines are kept in the viewer's private store ----------
+var cloud=null,cloudReady=false,cloudTimer=null;
+function setSync(t){var e=$("sync");if(e)e.textContent=t}
+function queueSave(){if(!cloudReady||merging)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(pushCloud,800)}
+function pushCloud(){
+  if(!cloudReady)return;
+  cloud.get().then(function(sn){if(sn.exists)mergeIn(sn.data());return cloud.set({blob:JSON.stringify({P:P,S:S,CUSTOM:CUSTOM,DEL:DEL}),saved:Date.now()})})
+    .then(function(){setSync("Saved to your account")})
+    .catch(function(){setSync("Could not reach your account. Saved on this device only")});
+}
+function mergeIn(d){
+  merging=true;var c;try{c=JSON.parse(d.blob||"{}")}catch(e){c={}}
+  var p=c.P||{};Object.keys(p).forEach(function(k){P[k]=P[k]?{perfect:!!(P[k].perfect||p[k].perfect)}:p[k]});
+  var q=c.S||{};Object.keys(q).forEach(function(k){if(!S[k]||(q[k].upd||0)>(S[k].upd||0))S[k]=q[k]});
+  (c.DEL||[]).forEach(function(id){if(DEL.indexOf(id)<0)DEL.push(id)});
+  (c.CUSTOM||[]).forEach(function(x){if(DEL.indexOf(x.id)<0&&!CUSTOM.some(function(y){return y.id===x.id}))CUSTOM.push(x)});
+  CUSTOM=CUSTOM.filter(function(x){return DEL.indexOf(x.id)<0});
+  store("ot-progress",P);store("ot-cards",S);store("ot-custom",CUSTOM);store("ot-del",DEL);merging=false;
+  dropDeleted();applyCustom();buildCards();if(!$("s-lib").hidden)showLib();
+}
+// ---------- Firebase sign-in and storage (GitHub Pages version) ----------
+function fsAdapter(fs){
+  function wrap(ref){return {
+    get:function(){return ref.get().then(function(sn){return {exists:sn.exists,id:sn.id,data:function(){return sn.data()},metadata:{fromCache:sn.metadata.fromCache}}})},
+    set:function(d){return ref.set(d)},
+    delete:function(){return ref.delete()}}}
+  return {
+    doc:function(p){return wrap(fs.doc(p))},
+    collection:function(p){return {get:function(){return fs.collection(p).get().then(function(q){return {docs:q.docs.map(function(sn){return {id:sn.id,data:function(){return sn.data()}}}),metadata:{fromCache:q.metadata.fromCache}}})}}}
+  };
+}
+function signedOut(){cloud=null;cloudReady=false;MYID=null;IS_OWNER=false;setSync("Saved on this device only. Sign in to save to your account.");$("authbtn").textContent="Sign in with Google";refreshUI()}
+async function onUser(u){
+  try{
+    if(!u){signedOut();return}
+    MYID=u.uid;
+    IS_OWNER=!!(u.email&&u.emailVerified&&ADMIN_EMAILS.some(function(e){return e.toLowerCase()===u.email.toLowerCase()}));
+    $("authbtn").textContent="Sign out ("+(u.email||"account")+")";
+    refreshUI();
+    cloud=DBX.doc("data/users/"+u.uid+"/state");
+    var snap=await cloud.get();
+    if(snap.exists)mergeIn(snap.data());
+    cloudReady=true;pushCloud();
+  }catch(e){setSync("Could not reach your account. Saved on this device only")}
+}
+if(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.apiKey.indexOf("PASTE")<0){
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    DBX=fsAdapter(firebase.firestore());
+    $("authrow").hidden=false;
+    $("authbtn").onclick=function(){
+      var a=firebase.auth();
+      if(a.currentUser)a.signOut();
+      else a.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function(){setSync("Sign-in was cancelled or blocked. Allow pop-ups and try again.")});
+    };
+    loadOfficial().then(refreshUI);
+    firebase.auth().onAuthStateChanged(onUser);
+  }catch(e){setSync("Saved on this device only")}
+}else setSync("Saved on this device only (online features are not set up yet)");
+
+// ---------- Backup and import ----------
+function bkmsg(t,err){var m=$("bk-msg");m.textContent=t;m.className="msg"+(err?" err":"")}
+$("bk-copy").onclick=function(){
+  var t=JSON.stringify({P:P,S:S,CUSTOM:CUSTOM,DEL:DEL});$("bk-text").value=t;
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){bkmsg("Copied. Keep it somewhere safe.")}).catch(function(){bkmsg("Select the text in the box and copy it.")});
+  else bkmsg("Select the text in the box and copy it.");
+};
+function doImport(text){
+  var c;try{c=JSON.parse(text)}catch(e){bkmsg("That does not look like exported data.",1);return}
+  if(!c||typeof c!=="object"){bkmsg("That does not look like exported data.",1);return}
+  mergeIn({blob:JSON.stringify(c)});queueSave();bkmsg("Imported. Your lines and progress have been merged.");showLib();
+}
+$("bk-import").onclick=function(){doImport($("bk-text").value)};
+$("bk-file").onclick=function(){$("bk-input").click()};
+$("bk-input").onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){doImport(r.result)};r.readAsText(f)};
+showLib();
+</script>
+</body>
+</html>
