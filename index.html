@@ -51,6 +51,7 @@ button:focus-visible,.sq:focus-visible{outline:3px solid var(--sel);outline-offs
 .score{color:var(--mute);font-size:.9rem;margin-top:6px;text-align:center}
 .vrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px}.vrow b{display:block;font-weight:600}.vrow small{color:var(--mute);font-size:.85rem}.vbtns{display:flex;gap:6px;flex:none}.vbtns button{font:inherit;font-size:.9rem;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}.vbtns button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chk{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:.98rem;cursor:pointer}.chk input{width:20px;height:20px;margin:0;flex:none}label.f select{display:block;width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:4px}.warn{font-size:.9rem;line-height:1.4;margin:0 0 12px}.vrow p{margin:4px 0 0;white-space:pre-wrap;word-break:break-word;font-size:.95rem}.pub{font:inherit;font-size:.85rem;background:none;border:0;color:var(--good);padding:2px 14px 12px 0;cursor:pointer}.card.due{border-color:var(--good)}.vset{margin:0 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:10px 12px}.vset summary{cursor:pointer;font-size:.95rem}.vset .row{margin-top:10px}.vset select{width:100%;font:inherit;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:6px}.vset .sub{margin:4px 0 2px;font-size:.85rem}
 label.f{display:block;font-size:.9rem;color:var(--mute);margin-bottom:10px}label.f input,textarea{display:block;width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:4px}textarea{min-height:64px;resize:vertical}#blist{margin:12px 0}.mrow{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:.92rem}.mrow span{flex:none;min-width:7.5em}.mrow input{flex:1;min-width:0;font:inherit;font-size:.9rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}.del{font:inherit;font-size:.85rem;background:none;border:0;color:var(--bad);padding:2px 0 12px;cursor:pointer}.msg{min-height:1.3em;font-size:.92rem;margin:6px 0}.msg.err{color:var(--bad)}
+.grp{margin-bottom:10px}.grp summary{cursor:pointer;font-weight:600;font-size:1.05rem;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:8px}.grp h3{font-size:.85rem;color:var(--mute);font-weight:600;margin:12px 0 6px}#q{display:block;width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin:0 0 12px}
 </style>
 </head>
 <body>
@@ -68,6 +69,7 @@ label.f{display:block;font-size:.9rem;color:var(--mute);margin-bottom:10px}label
 <select id="vsel" aria-label="Voice"></select>
 <p class="sub">Voices come from your device, so quality varies. Try a few and keep the most natural one.</p>
 </details>
+<input id="q" type="search" placeholder="Search openings and lines" aria-label="Search openings">
 <div id="lib"></div>
 <button class="card" id="fbline"><div><b>Send feedback</b><small>Tell us what worked, what confused you, or which lines you want.</small></div><span class="st">›</span></button>
 <details class="vset"><summary>Backup and import</summary>
@@ -94,6 +96,13 @@ label.f{display:block;font-size:.9rem;color:var(--mute);margin-bottom:10px}label
 <div class="row" id="studyrow" hidden><button id="sprev">‹ Back</button><button class="vbtn" id="v3"></button><button id="snext" class="go">Next ›</button></div>
 <div class="row" id="trainrow"><button id="hint">Hint</button><button id="restart">Restart</button><button class="vbtn" id="v1"></button></div>
 <div class="row"><button id="next" class="go" hidden>Next variation</button></div>
+<div class="vset" id="enginebox" hidden>
+<b>Play on against the engine</b>
+<p class="sub" style="margin:4px 0 8px;font-size:.85rem">Carry on from the end of this line. You play White. Needs an internet connection. Engine: Stockfish.js (GPLv3).</p>
+<label class="f">Engine level<select id="eng-lvl"><option value="0">Beginner</option><option value="1" selected>Casual</option><option value="2">Club</option><option value="3">Strong</option><option value="4">Maximum</option></select></label>
+<div class="row" style="margin-bottom:0"><button id="eng-go" class="go">Play on from here</button></div>
+</div>
+<div class="row" id="engrow" hidden><button id="eng-undo">Take back</button><button id="eng-new">Restart from line end</button></div>
 <div class="score" id="score"></div>
 </section>
 <section id="s-pick" hidden>
@@ -161,7 +170,27 @@ var OPENINGS=[
 {id:"london",name:"London System",first:"1.d4",blurb:"A solid setup you can play against almost anything. Bishop out first, then build.",vars:[
 {id:"lon-main",name:"Classical set-up against d5",line:"d4|Claim the centre and open lines for your bishop and queen.;d5;Bf4|Bring the bishop outside the pawn chain before playing e3.;Nf6;e3|Support d4 and keep the structure solid.;e6;Nf3|Develop a knight and control e5.;Bd6;Bg3|Keep the bishop and offer a trade on d6.;O-O"}]},
 {id:"smith",name:"Smith-Morra Gambit",first:"1.e4",blurb:"Sacrifice a pawn against the Sicilian for fast development and active play.",vars:[
-{id:"sm-siberian",name:"Siberian Trap Refutation",line:"e4|Let’s play e4;c5;d4|Let’s stake a claim in the centre with d4;cxd4;c3|Enter the Smith-Morra Gambit: you sacrifice another pawn in order to get quick development.;dxc3;Nxc3|Start your quick development by taking back with the knight.;Nc6;Nf3|Increase your control of the centre with Nf3;e6;Bc4|Bring out your bishop, attacking the weak f7 square, with Bc4.;Qc7;O-O|Time to get your king to safety with short castle.;Nf6;Nb5|Really important not to be on autopilot and play the usual Qe2, as Black will unleash the Siberian Trap with Ng4. Instead gain a tempo on the queen with Nb5.;Qb8;e5|This move looks like a mistake. Maybe take your time, to make it look like you’re out of ideas and this is the best you’ve got: e5.;Nxe5;Nxe5|Take back the knight and bring the black queen out into the open, where you can harass it further.;Qxe5;Re1|As we planned start attacking the queen with Re1;Qc5;Bf1|Important not to drop a piece here, so bring your bishop to safety. Bf1 looks like you are undeveloping, but the bishop will re-enter the game later."}]}
+{id:"sm-siberian",name:"Siberian Trap Refutation",line:"e4|Let’s play e4;c5;d4|Let’s stake a claim in the centre with d4;cxd4;c3|Enter the Smith-Morra Gambit: you sacrifice another pawn in order to get quick development.;dxc3;Nxc3|Start your quick development by taking back with the knight.;Nc6;Nf3|Increase your control of the centre with Nf3;e6;Bc4|Bring out your bishop, attacking the weak f7 square, with Bc4.;Qc7;O-O|Time to get your king to safety with short castle.;Nf6;Nb5|Really important not to be on autopilot and play the usual Qe2, as Black will unleash the Siberian Trap with Ng4. Instead gain a tempo on the queen with Nb5.;Qb8;e5|This move looks like a mistake. Maybe take your time, to make it look like you’re out of ideas and this is the best you’ve got: e5.;Nxe5;Nxe5|Take back the knight and bring the black queen out into the open, where you can harass it further.;Qxe5;Re1|As we planned start attacking the queen with Re1;Qc5;Bf1|Important not to drop a piece here, so bring your bishop to safety. Bf1 looks like you are undeveloping, but the bishop will re-enter the game later."}]},
+{"id": "scotch", "name": "Scotch Game", "first": "1.e4", "blurb": "Open the centre at once with d4. Direct play with quick development.", "vars": [{"id": "scotch-1", "name": "Classical, 4...Bc5", "line": "e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop and attack e5.;Nc6;d4|Open the centre straight away.;exd4;Nxd4|Recapture so your knight takes a strong central square.;Bc5;Be3|Defend the knight and develop.;Qf6;c3|Support the knight on d4 and prepare to develop.;Nge7;Bc4|Develop with pressure on f7.;Ne5;Be2|Retreat to keep your bishop and stay solid."}, {"id": "scotch-2", "name": "Mieses, 4...Nf6", "line": "e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop and attack e5.;Nc6;d4|Open the centre straight away.;exd4;Nxd4|Recapture with a knight in the centre.;Nf6;Nxc6|Remove the knight and damage Black’s pawns.;bxc6;e5|Gain space and attack the knight on f6.;Qe7;Qe2|Develop and offer a queen trade to keep your space.;Nd5;c4|Kick the knight and keep your space advantage.;Ba6;b3|Support c4 so Black cannot win the pawn."}]},
+{"id": "vienna", "name": "Vienna Game", "first": "1.e4", "blurb": "Develop the knight to c3 and prepare the f4 break. Active and tricky.", "vars": [{"id": "vienna-1", "name": "Vienna Gambit", "line": "e4|Claim the centre and open lines for your bishop and queen.;e5;Nc3|Develop and prepare f4.;Nf6;f4|Strike at the centre with the Vienna Gambit.;d5;fxe5|Take the pawn and open the f-file.;Nxe4;Nf3|Defend e5 and develop.;Be7;d4|Build a big centre.;O-O;Bd3|Develop with an attack on the knight.;f5"}]},
+{"id": "fourknights", "name": "Four Knights Game", "first": "1.e4", "blurb": "A classical, solid way to develop all your pieces.", "vars": [{"id": "fourknights-1", "name": "Spanish Four Knights", "line": "e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop and attack e5.;Nc6;Nc3|Develop the second knight and guard e4.;Nf6;Bb5|Pin the knight on c6 to pressure e5.;Bb4;O-O|Castle to safety.;O-O;d3|Support e4 and open the c1 bishop.;d6;Bg5|Pin the knight on f6.;Bxc3;bxc3|Recapture and keep your bishop pair.;Qe7;Re1|Support e4 and prepare d4.;Nd8;d4|Take the centre.;Ne6"}]},
+{"id": "twoknights", "name": "vs Two Knights Defence", "first": "1.e4", "blurb": "How to meet Black’s 3...Nf6 after the Italian Game bishop move.", "vars": [{"id": "twoknights-1", "name": "4.Ng5 main line", "line": "e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop and attack e5.;Nc6;Bc4|Aim the bishop at f7.;Nf6;Ng5|Attack f7 straight away.;d5;exd5|Take the pawn.;Na5;Bb5+|Check, forcing Black to react.;c6;dxc6|Win a second pawn.;bxc6;Be2|Retreat safely, as you are a pawn up.;h6;Nf3|Retreat the knight to safety.;e4;Ne5|Land on a strong central square."}]},
+{"id": "petrov", "name": "vs Petrov Defence", "first": "1.e4", "blurb": "The mirror reply 2...Nf6. Take the pawn, then punish careless play.", "vars": [{"id": "petrov-1", "name": "Main line", "line": "e4|Claim the centre and open lines for your bishop and queen.;e5;Nf3|Develop and attack e5.;Nf6;Nxe5|Take the pawn, because Black cannot simply take on e4.;d6;Nf3|Retreat the knight after Black kicks it.;Nxe4;d4|Take the centre.;d5;Bd3|Develop and prepare to castle.;Nc6;O-O|Castle to safety.;Be7;c4|Challenge the d5 pawn.;Nb4;Be2|Retreat to avoid losing the bishop.;O-O;Nc3|Develop and attack the knight on e4."}]},
+{"id": "sicilian", "name": "vs Sicilian Defence", "first": "1.e4", "blurb": "Replies to 1...c5, Black’s most popular answer to 1.e4.", "vars": [{"id": "sicilian-1", "name": "Najdorf, English Attack", "line": "e4|Claim the centre and open lines for your bishop and queen.;c5;Nf3|Develop and prepare d4.;d6;d4|Challenge c5 and open the centre.;cxd4;Nxd4|Recapture with a centralised knight.;Nf6;Nc3|Develop and defend e4.;a6;Be3|Start the English Attack set-up.;e5;Nb3|Retreat the knight to a safe, flexible square.;Be6;f3|Support e4 and prepare Qd2 and long castling.;Be7;Qd2|Connect your pieces and prepare long castling.;O-O;O-O-O|Castle long and prepare to attack with g4 and h4."}, {"id": "sicilian-2", "name": "Alapin, 2.c3", "line": "e4|Claim the centre and open lines for your bishop and queen.;c5;c3|Prepare d4 to build a big pawn centre.;d5;exd5|Take the pawn and force a queen recapture.;Qxd5;d4|Strike at the centre.;Nf6;Nf3|Develop and control e5.;Bg4;Be2|Develop and prepare to castle.;e6;O-O|Castle to safety.;Nc6;Be3|Develop and support d4.;cxd4;cxd4|Recapture to keep a strong centre."}, {"id": "sicilian-3", "name": "Richter-Rauzer", "line": "e4|Claim the centre and open lines for your bishop and queen.;c5;Nf3|Develop and prepare d4.;Nc6;d4|Challenge c5 and open the centre.;cxd4;Nxd4|Recapture with a centralised knight.;Nf6;Nc3|Develop and defend e4.;d6;Bg5|Pin the knight on f6 to pressure the centre.;e6;Qd2|Connect your pieces and prepare long castling.;a6;O-O-O|Castle long and prepare f4 and a kingside attack.;Bd7;f4|Gain space and fight for e5."}]},
+{"id": "french", "name": "vs French Defence", "first": "1.e4", "blurb": "Replies to 1...e6. Take space and then open the position.", "vars": [{"id": "french-1", "name": "Advance, 3.e5", "line": "e4|Claim the centre and open lines for your bishop and queen.;e6;d4|Build a big centre.;d5;e5|Gain space and close the centre.;c5;c3|Support d4.;Nc6;Nf3|Develop and add pressure on d4 and e5.;Qb6;a3|Prepare b4 and stop ...Bb4.;Nh6;b4|Gain space on the queenside and attack c5.;cxd4;cxd4|Recapture to keep the centre.;Nf5;Bb2|Develop the bishop to support d4."}, {"id": "french-2", "name": "Exchange, 3.exd5", "line": "e4|Claim the centre and open lines for your bishop and queen.;e6;d4|Build a big centre.;d5;exd5|Simplify the centre into a symmetrical structure.;exd5;Nf3|Develop and control e5.;Nf6;Bd3|Develop and prepare to castle.;Bd6;O-O|Castle to safety.;O-O;Bg5|Pin the knight on f6.;Bg4;Nbd2|Develop and support the centre.;Nbd7;c3|Support d4 and prepare Qc2.;c6;Qc2|Aim at the kingside and h7."}, {"id": "french-3", "name": "Tarrasch, 3.Nd2", "line": "e4|Claim the centre and open lines for your bishop and queen.;e6;d4|Build a big centre.;d5;Nd2|Avoid the pin and keep the c-pawn free.;Nf6;e5|Gain space and kick the knight.;Nfd7;Bd3|Develop and aim at h7.;c5;c3|Support d4.;Nc6;Ne2|Develop and prepare Nf3.;cxd4;cxd4|Recapture and keep the centre.;f6;exf6|Take the pawn and open lines.;Nxf6;Nf3|Develop and cover d4.;Bd6;O-O|Castle to safety.;O-O"}]},
+{"id": "caro", "name": "vs Caro-Kann Defence", "first": "1.e4", "blurb": "Replies to 1...c6. A solid defence, so aim for space and clean development.", "vars": [{"id": "caro-1", "name": "Advance, 3.e5", "line": "e4|Claim the centre and open lines for your bishop and queen.;c6;d4|Build a big centre.;d5;e5|Gain space and close the centre.;Bf5;Nf3|Develop and cover e5.;e6;Be2|Develop and prepare to castle.;c5;Be3|Develop and support d4.;cxd4;Nxd4|Recapture in the centre.;Ne7;Nd2|Develop the last knight and prepare Nb3.;Nbc6;Nxc6|Exchange to simplify the position.;Nxc6;Nb3|Reroute the knight to stay active."}, {"id": "caro-2", "name": "Classical, 3.Nc3", "line": "e4|Claim the centre and open lines for your bishop and queen.;c6;d4|Build a big centre.;d5;Nc3|Develop and attack d5.;dxe4;Nxe4|Take back with a developing move.;Bf5;Ng3|Attack the bishop.;Bg6;h4|Threaten h5 to harass the bishop.;h6;Nf3|Develop and prepare Ne5.;Nd7;h5|Attack the bishop again.;Bh7;Bd3|Trade Black’s best bishop.;Bxd3;Qxd3|Recapture and develop the queen.;e6;Bf4|Develop with tempo and control the diagonal.;Ngf6;O-O-O|Castle long to connect the rooks and attack."}, {"id": "caro-3", "name": "Panov Attack, 3.exd5", "line": "e4|Claim the centre and open lines for your bishop and queen.;c6;d4|Build a big centre.;d5;exd5|Open the centre.;cxd5;c4|Challenge d5 and fight for the centre.;Nf6;Nc3|Develop and attack d5.;e6;Nf3|Develop and support the centre.;Be7;cxd5|Exchange to open the c-file.;Nxd5;Bd3|Develop and aim at the kingside.;Nc6;O-O|Castle to safety.;O-O;Re1|Place the rook on the open e-file."}]},
+{"id": "scand", "name": "vs Scandinavian Defence", "first": "1.e4", "blurb": "Replies to 1...d5. Develop quickly while Black’s queen is exposed.", "vars": [{"id": "scand-1", "name": "2...Qxd5, 3.Nc3", "line": "e4|Claim the centre and open lines for your bishop and queen.;d5;exd5|Take the pawn.;Qxd5;Nc3|Develop with tempo on the queen.;Qa5;d4|Take the centre.;Nf6;Nf3|Develop and control e5.;c6;Bc4|Develop with pressure on f7.;Bf5;Bd2|Develop and prepare Qe2 and long castling.;e6;Qe2|Connect and prepare to castle long.;Bb4;O-O-O|Castle long with a lead in development."}]},
+{"id": "pirc", "name": "vs Pirc Defence", "first": "1.e4", "blurb": "Replies to 1...d6 and ...Nf6. Build a big centre and attack with the 150 Attack.", "vars": [{"id": "pirc-1", "name": "150 Attack", "line": "e4|Claim the centre and open lines for your bishop and queen.;d6;d4|Build a big centre.;Nf6;Nc3|Develop and defend e4.;g6;Be3|Develop and prepare Qd2.;Bg7;Qd2|Prepare Bh6 to trade Black’s bishop.;c6;f3|Support e4 and the centre.;b5;Nge2|Develop and keep the f-pawn free.;Nbd7;Bh6|Trade off Black’s key defensive bishop.;Bxh6;Qxh6|Recapture, and your queen now eyes Black’s king.;Bb7"}]},
+{"id": "dutch", "name": "vs Dutch Defence", "first": "1.d4", "blurb": "Replies to 1...f5. Fianchetto and exploit the weakened e8-h5 diagonal.", "vars": [{"id": "dutch-1", "name": "Fianchetto set-up", "line": "d4|Claim the centre and free your bishop and queen.;f5;g3|Prepare to fianchetto and control the long diagonal.;Nf6;Bg2|Pressure the long diagonal.;e6;Nf3|Develop and control e5.;Be7;O-O|Castle to safety.;O-O;c4|Gain space and prepare Nc3.;d6;Nc3|Develop and support the centre.;Qe8;b3|Prepare Bb2 and control e5."}]},
+{"id": "slav", "name": "vs Slav Defence", "first": "1.d4", "blurb": "Replies to 1...d5 and 2...c6. Solid, so develop sensibly and win back the pawn.", "vars": [{"id": "slav-1", "name": "Main line, 4.Nc3 dxc4", "line": "d4|Claim the centre and free your bishop and queen.;d5;c4|Challenge the d5 pawn.;c6;Nf3|Develop and control e5.;Nf6;Nc3|Pressure d5.;dxc4;a4|Stop ...b5 so you can win the pawn back.;Bf5;e3|Open the bishop to regain the pawn.;e6;Bxc4|Regain the pawn with a developed bishop.;Bb4;O-O|Castle to safety.;Nbd7;Qe2|Support e4.;Bg6;e4|Take the centre.;O-O"}]},
+{"id": "kid", "name": "vs King’s Indian Defence", "first": "1.d4", "blurb": "Replies to 1...Nf6 and ...g6. Take space in the centre and clamp down.", "vars": [{"id": "kid-1", "name": "Classical, 6.Be2", "line": "d4|Claim the centre and free your bishop and queen.;Nf6;c4|Gain space.;g6;Nc3|Develop and pressure d5 and e4.;Bg7;e4|Take a big centre.;d6;Nf3|Develop and cover e5.;O-O;Be2|Prepare to castle.;e5;O-O|Castle to safety.;Nc6;d5|Close the centre and gain space.;Ne7;Ne1|Reroute the knight to d3 and prepare f3.;Nd7;Be3|Develop and cover c5.;f5;f3|Support e4 and prepare to meet ...f4."}]},
+{"id": "nimzo", "name": "vs Nimzo-Indian Defence", "first": "1.d4", "blurb": "Replies to 1...Nf6, 2...e6, 3...Bb4. The solid Rubinstein system.", "vars": [{"id": "nimzo-1", "name": "Rubinstein, 4.e3", "line": "d4|Claim the centre and free your bishop and queen.;Nf6;c4|Gain space.;e6;Nc3|Develop and fight for e4.;Bb4;e3|Solid: open the bishop and prepare Bd3.;O-O;Bd3|Develop and prepare to castle.;d5;Nf3|Develop and cover e5.;c5;O-O|Castle to safety.;Nc6;a3|Ask the bishop, gaining the bishop pair.;Bxc3;bxc3|Recapture and open the b-file.;dxc4;Bxc4|Regain the pawn with a developing move.;Qc7"}]},
+{"id": "qid", "name": "vs Queen’s Indian Defence", "first": "1.d4", "blurb": "Replies to 1...Nf6, 2...e6, 3...b6. Fianchetto and challenge for e4.", "vars": [{"id": "qid-1", "name": "Fianchetto, 4.g3", "line": "d4|Claim the centre and free your bishop and queen.;Nf6;c4|Gain space.;e6;Nf3|Develop and keep options open.;b6;g3|Prepare to fianchetto.;Bb7;Bg2|Pressure the long diagonal.;Be7;O-O|Castle to safety.;O-O;Nc3|Develop and fight for e4.;Ne4;Qc2|Challenge the knight on e4.;Nxc3;Qxc3|Recapture centrally.;c5"}]},
+{"id": "grunfeld", "name": "vs Grünfeld Defence", "first": "1.d4", "blurb": "Replies to 1...Nf6, 2...g6, 3...d5. Build a big centre and keep it safe.", "vars": [{"id": "grunfeld-1", "name": "Exchange Variation", "line": "d4|Claim the centre and free your bishop and queen.;Nf6;c4|Gain space.;g6;Nc3|Develop and pressure d5.;d5;cxd5|Release the tension and open lines.;Nxd5;e4|Gain space and hit the knight.;Nxc3;bxc3|Recapture to build a big pawn centre.;Bg7;Nf3|Develop and prepare Rb1.;c5;Rb1|Pressure b7 and keep the structure healthy.;O-O;Be2|Develop and prepare to castle.;cxd4;cxd4|Recapture and keep the centre."}]},
+{"id": "catalan", "name": "Catalan Opening", "first": "1.d4", "blurb": "A flexible fianchetto system. Pressure d5 and the long diagonal.", "vars": [{"id": "catalan-1", "name": "Open Catalan", "line": "d4|Claim the centre and free your bishop and queen.;Nf6;c4|Gain space.;e6;g3|Fianchetto to pressure d5 and the long diagonal.;d5;Bg2|Pressure the d5 pawn.;Be7;Nf3|Develop and prepare to castle.;O-O;O-O|Castle to safety.;dxc4;Qc2|Prepare to win back the c4 pawn.;a6;Qxc4|Regain the pawn.;b5;Qc2|Retreat while keeping the pressure.;Bb7;Bd2|Connect the pieces and prepare Rc1."}]},
+{"id": "colle", "name": "Colle System", "first": "1.d4", "blurb": "A simple, solid set-up with a central break at e4.", "vars": [{"id": "colle-1", "name": "Colle-Zukertort", "line": "d4|Claim the centre and free your bishop and queen.;d5;Nf3|Develop and control e5.;Nf6;e3|Solid: open the bishop.;e6;Bd3|Aim at the kingside.;c5;c3|Support d4 and the centre.;Nc6;Nbd2|Develop and prepare e4.;Bd6;O-O|Castle to safety.;O-O;dxc5|Gain time by attacking the bishop.;Bxc5;e4|Break in the centre, the main idea of the Colle."}]},
+{"id": "english", "name": "English Opening", "first": "1.c4", "blurb": "Control d5 from the flank and develop flexibly.", "vars": [{"id": "english-1", "name": "Four Knights English", "line": "c4|Control d5 and keep options open.;e5;Nc3|Develop and fight for d5.;Nf6;Nf3|Develop and attack e5.;Nc6;g3|Prepare to fianchetto.;d5;cxd5|Take the pawn and open lines.;Nxd5;Bg2|Pressure the knight and the long diagonal.;Nb6;O-O|Castle to safety.;Be7;d3|Support e4 and free the c1 bishop.;O-O;Be3|Develop and control c5 and d4."}]},
+{"id": "reti", "name": "Réti Opening", "first": "1.Nf3", "blurb": "A hypermodern start. Fianchetto and hit the centre from the wings.", "vars": [{"id": "reti-1", "name": "Réti with g3", "line": "Nf3|Develop and keep the centre flexible.;d5;c4|Challenge d5 from the side.;e6;g3|Prepare to fianchetto.;Nf6;Bg2|Pressure the centre from afar.;Be7;O-O|Castle to safety.;O-O;b3|Prepare Bb2 to use the long diagonal.;c5;Bb2|Develop the bishop to the long diagonal.;Nc6;e3|Support the centre and prepare Nc3 or d4."}]}
 ];
 OPENINGS.forEach(function(o){o.vars.forEach(function(v){v.moves=v.line.split(";").map(function(s){var p=s.split("|");return [p[0],p[1]||""]})})});
 var SYM={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
@@ -171,7 +200,7 @@ var P=load("ot-progress",{}),S=load("ot-cards",{}),VOICE=load("ot-voice",{on:tru
 var $=function(i){return document.getElementById(i)};
 var clean=function(s){return s.replace(/[+#]/g,"")};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
-function show(s){clearTimeout(retryTimer);["lib","open","train","build","pick","fb"].forEach(function(n){$("s-"+n).hidden=(n!==s)});window.scrollTo(0,0)}
+function show(s){clearTimeout(retryTimer);engCb=null;engReady=false;if(ENG){try{ENG.terminate()}catch(e){}ENG=null}["lib","open","train","build","pick","fb"].forEach(function(n){$("s-"+n).hidden=(n!==s)});window.scrollTo(0,0)}
 function count(o){return o.vars.filter(function(v){return P[v.id]}).length}
 function card(title,sub,st,ok,fn,cls){var b=el("button","card"+(cls?" "+cls:""));var d=el("div");d.appendChild(el("b","",title));if(sub)d.appendChild(el("small","",sub));b.appendChild(d);b.appendChild(el("span","st"+(ok?" ok":""),st));b.onclick=fn;return b}
 
@@ -269,17 +298,32 @@ $("vtest").onclick=function(){speak("Nice move. Knight f 3 develops a piece and 
 voiceUI();
 
 // ---------- Screen 1: library ----------
-function showLib(){
+function showLib(){renderLib();show("lib")}
+function renderLib(){
   var L=$("lib");L.innerHTML="";var seen=[];
   var due=dueKeys().length,total=Object.keys(S).filter(function(k){return CARDS[k]}).length,B=$("due");B.innerHTML="";
   if(due)B.appendChild(card("Review due: "+due+" position"+(due===1?"":"s"),"Recall the next move in lines you have learned.","Start",true,startReview,"due"));
   else if(total)B.appendChild(el("p","sub","All caught up. Next review "+nextDueText()+". "+total+" positions in your review deck."));
   else B.appendChild(el("p","sub","Finish a line to start building your review deck."));
   OPENINGS.forEach(function(o){if(seen.indexOf(o.first)<0)seen.push(o.first)});
-  seen.forEach(function(f){L.appendChild(el("h2","","With "+f));OPENINGS.filter(function(o){return o.first===f}).forEach(function(o){
-    L.appendChild(card(o.name,o.blurb,count(o)+" of "+o.vars.length+" learned",count(o)===o.vars.length,function(){showOpening(o)}));
-  })});
-  show("lib");
+  var q=($("q").value||"").trim().toLowerCase(),shown=0;
+  function hit(o){return !q||(o.name+" "+o.blurb+" "+o.vars.map(function(v){return v.name}).join(" ")).toLowerCase().indexOf(q)>-1}
+  seen.forEach(function(f){
+    var list=OPENINGS.filter(function(o){return o.first===f&&hit(o)});
+    if(!list.length)return;
+    shown+=list.length;
+    var d=document.createElement("details");d.className="grp";d.open=!!q||!!GOPEN[f];
+    d.appendChild(el("summary","","With "+f+" ("+list.length+")"));
+    d.ontoggle=function(){if(!q)GOPEN[f]=d.open};
+    [["Your openings",false],["Replies to Black’s defences",true]].forEach(function(g){
+      var sub=list.filter(function(o){return /^vs /.test(o.name)===g[1]});
+      if(!sub.length)return;
+      d.appendChild(el("h3","",g[0]));
+      sub.forEach(function(o){d.appendChild(card(o.name,o.blurb,count(o)+" of "+o.vars.length+" learned",count(o)===o.vars.length,function(){showOpening(o)}))});
+    });
+    L.appendChild(d);
+  });
+  if(!shown)L.appendChild(el("p","sub","No openings match your search."));
 }
 // ---------- Screen 2: variations ----------
 var cur={o:null,i:0};
@@ -300,7 +344,7 @@ function showOpening(o){
 // ---------- Screen 3: trainer (learn and review modes) ----------
 var mode="learn",game,line,idx,wrong,mistakes,done,busy,sel,hintSq,lastMv,stepGraded,queue,qi,rightFirst,answered,expCard;
 function expected(){return mode==="review"?[expCard.san,expCard.note]:line[idx]}
-function reset(){game=null;wrong=0;done=false;busy=false;sel=null;hintSq=null;lastMv=null;stepGraded=false;$("next").hidden=true;$("studyrow").hidden=true;$("trainrow").hidden=false}
+function reset(){game=null;wrong=0;done=false;busy=false;sel=null;hintSq=null;lastMv=null;stepGraded=false;$("next").hidden=true;$("studyrow").hidden=true;$("trainrow").hidden=false;$("engrow").hidden=true;$("enginebox").hidden=true}
 function startLine(i){
   mode="learn";cur.i=i;var v=cur.o.vars[i];line=v.moves;
   reset();game=new Chess();idx=0;mistakes=0;missedQs=[];
@@ -414,6 +458,8 @@ function render(badSq){
   if(mode==="study"){
     var hh=game.history(),tt="";for(var q=0;q<hh.length;q++)tt+=(q%2===0?(q/2+1)+". ":"")+hh[q]+" ";
     $("moves").textContent=tt;$("prog").style.width=(si/line.length*100)+"%";$("score").textContent="";
+  }else if(mode==="engine"){
+    $("moves").textContent=histStr(game);$("prog").style.width="100%";$("score").textContent="You are White. Engine level: "+engL.n;
   }else if(mode==="review"){
     $("moves").textContent="Position "+(qi+1)+" of "+queue.length+(expCard.path?". Moves so far: "+expCard.path:". Starting position");
     $("prog").style.width=((qi+(done?1:0))/queue.length*100)+"%";
@@ -426,6 +472,7 @@ function render(badSq){
   }
 }
 function tap(sq){
+  if(mode==="engine"){etap(sq);return}
   if(busy||done||mode==="study")return;
   var p=game.get(sq);
   if(sel&&targets().indexOf(sq)>-1){attempt(sel,sq);return}
@@ -476,7 +523,7 @@ function finish(){
   say("good","Line complete",t,"Line complete. "+t);
   $("prog").style.width="100%";
   $("next").textContent="Next variation";$("next").hidden=n>0||!(cur.i+1<cur.o.vars.length);
-  if(n)retrySoon();
+  if(n)retrySoon();else $("enginebox").hidden=false;
 }
 function finishReview(){
   done=true;$("prog").style.width="100%";$("next").hidden=true;
@@ -620,6 +667,88 @@ function loadInbox(){
   }).catch(function(){L.appendChild(el("p","sub","Could not load feedback."))});
 }
 $("fbline").onclick=openFb;$("b-fb").onclick=showLib;$("fb-send").onclick=sendFb;
+var GOPEN={};
+$("q").oninput=renderLib;
+// ---------- Play on against Stockfish.js (loaded from a CDN when first needed) ----------
+var ENG=null,engReady=false,engCb=null,engOver=false,engL=null;
+var ENGLV=[{n:"Beginner",skill:0,go:"depth 1"},{n:"Casual",skill:3,go:"depth 3 movetime 400"},{n:"Club",skill:8,go:"depth 6 movetime 800"},{n:"Strong",skill:14,go:"depth 12 movetime 1200"},{n:"Maximum",skill:20,go:"movetime 2000"}];
+function engInit(cb){
+  if(ENG&&engReady){cb(true);return}
+  var called=false;function once(ok){if(called)return;called=true;cb(ok)}
+  try{
+    var url=URL.createObjectURL(new Blob(['importScripts("https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js");'],{type:"application/javascript"}));
+    ENG=new Worker(url);
+  }catch(e){ENG=null;once(false);return}
+  var w=ENG;
+  w.onmessage=function(e){
+    var l=typeof e.data==="string"?e.data:"";
+    if(l==="uciok")w.postMessage("isready");
+    else if(l==="readyok"){engReady=true;once(true)}
+    else if(l.indexOf("bestmove")===0&&engCb){var f=engCb;engCb=null;f(l.split(" ")[1])}
+  };
+  w.onerror=function(){once(false)};
+  w.postMessage("uci");
+  setTimeout(function(){if(!engReady)once(false)},20000);
+}
+function startEngine(){
+  engL=ENGLV[+$("eng-lvl").value];
+  var v=cur.o.vars[cur.i];
+  mode="engine";engOver=false;busy=false;done=false;sel=null;hintSq=null;lastMv=null;
+  game=new Chess();v.moves.forEach(function(m){game.move(m[0])});
+  $("trainrow").hidden=true;$("studyrow").hidden=true;$("engrow").hidden=false;$("enginebox").hidden=true;$("next").hidden=true;
+  $("t-title").textContent="Play on: "+cur.o.name+": "+v.name;
+  if(ENG&&engReady)ENG.postMessage("ucinewgame");
+  render();
+  if(game.turn()==="b"){say("","Engine to move","You are White. The engine is Black.");engineMove()}
+  else say("","Your move","You are White. The line has ended, so play on from here.");
+}
+function engineMove(){
+  if(game.game_over()){engEnd();return}
+  busy=true;say("","Engine is thinking","Please wait a moment.");render();
+  engInit(function(ok){
+    if(mode!=="engine")return;
+    if(!ok){busy=false;say("bad","Engine unavailable","The engine could not load. Check your internet connection and try again.");return}
+    ENG.postMessage("setoption name Skill Level value "+engL.skill);
+    ENG.postMessage("position fen "+game.fen());
+    engCb=function(best){
+      busy=false;
+      if(mode!=="engine")return;
+      if(!best||best==="(none)"){engEnd();return}
+      var mv=game.move({from:best.slice(0,2),to:best.slice(2,4),promotion:best[4]||"q"});
+      if(!mv){say("bad","Engine error","The engine gave a move I could not play.");return}
+      lastMv=mv;render();afterMove("Engine plays "+mv.san+".");
+    };
+    ENG.postMessage("go "+engL.go);
+  });
+}
+function etap(sq){
+  if(busy||engOver||game.turn()!=="w")return;
+  var p=game.get(sq);
+  if(sel&&targets().indexOf(sq)>-1){
+    var m=game.move({from:sel,to:sq,promotion:"q"});sel=null;lastMv=m;render();afterMove("You played "+m.san+".");return;
+  }
+  sel=(p&&p.color==="w"&&sel!==sq)?sq:null;render();
+}
+function afterMove(msg){
+  if(game.game_over()){engEnd(msg);return}
+  if(game.turn()==="b"){say("",msg,"");engineMove()}
+  else say("","Your move",msg);
+}
+function engEnd(msg){
+  engOver=true;
+  var r=game.in_checkmate()?(game.turn()==="b"?"Checkmate. You win!":"Checkmate. The engine wins."):game.in_stalemate()?"Stalemate. It is a draw.":"The game is drawn.";
+  say("good","Game over",(msg?msg+" ":"")+r);render();
+}
+$("eng-go").onclick=startEngine;
+$("eng-new").onclick=function(){if(!busy)startEngine()};
+$("eng-undo").onclick=function(){
+  if(busy||mode!=="engine")return;
+  var v=cur.o.vars[cur.i];
+  while(game.history().length>v.moves.length){game.undo();if(game.turn()==="w")break}
+  engOver=false;lastMv=null;sel=null;render();
+  if(game.turn()==="b"){engineMove();return}
+  say("","Your move","Move taken back.");
+};
 $("b-lib").onclick=showLib;
 // ---------- Account saving: progress, review cards and custom lines are kept in the viewer's private store ----------
 var cloud=null,cloudReady=false,cloudTimer=null;
